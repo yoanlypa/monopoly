@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#d0021b">
+<title>Banca Monopoly 8</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: mesa de juego, rápida y clara
+   IDEA: unidad de banca electrónica + tarjetas de cada jugador, compartida en tiempo real
+   PICTURE: cuadrícula de tarjetas con saldos grandes; terminal del banquero debajo
+   COLOUR and TYPE: rojo Monopoly, verde tablero, amarillo acento; Archivo
+   LAYOUT: barra roja con código de sala, tarjetas, terminal, historial */
+:root{color-scheme:light dark;--bg:light-dark(#d9ecd9,#0f1f14);--panel:light-dark(#fff,#18291d);--ink:light-dark(#121614,#eef3ef);--mut:light-dark(#4b5a4f,#a9b8ad);--red:#d0021b;--yel:#ffd400;--line:light-dark(#b9d3bb,#2c4434)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--red);color:#fff;padding:12px max(4vw,16px);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header h1{margin:0;font-weight:900;font-size:clamp(20px,4vw,30px);line-height:1.05}
+header small{display:block;font-weight:500;font-size:13px;opacity:.9}
+main{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+button,select,input{font:inherit;font-size:16px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid transparent;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:inherit;border-color:currentColor}
+.btn.red{background:var(--red);color:#fff}.btn.yel{background:var(--yel);color:#121614}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.room{display:flex;align-items:center;gap:8px;background:rgb(0 0 0/.22);padding:6px 12px;border-radius:99px;font-weight:900;letter-spacing:.06em}
+.dot{width:10px;height:10px;border-radius:50%;background:#aaa}.dot.on{background:#3ee07a}.dot.off{background:var(--yel)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+.card{position:relative;border-radius:16px;padding:14px 16px 12px;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 60%,#000));box-shadow:0 6px 16px rgb(0 0 0/.18);aspect-ratio:1.586;display:flex;flex-direction:column;justify-content:space-between;border:3px solid transparent;transition:transform .15s}
+.admin .card{cursor:pointer}
+.card.sel-from{border-color:var(--yel)}.card.sel-to{border-color:#fff}.card.me{box-shadow:0 0 0 4px var(--ink),0 6px 16px rgb(0 0 0/.18)}
+.card .chip{width:34px;height:26px;border-radius:5px;background:linear-gradient(135deg,#f6e27a,#b8962e)}
+.card .nm{font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .bal{font-weight:900;font-size:clamp(26px,3.4vw,34px);line-height:1;white-space:nowrap}
+.card.neg .bal{color:var(--yel)}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+.card .go{min-height:36px;padding:0 10px;border-radius:8px;border:0;background:rgb(255 255 255/.92);color:#121614;font-weight:700;font-size:14px;cursor:pointer}
+.card .tag{font-size:12px;font-weight:700;background:rgb(0 0 0/.3);padding:2px 8px;border-radius:99px}
+.card .tag.bk{background:var(--yel);color:#121614}
+.card.bump{transform:scale(1.03)}
+.panel{margin-top:18px;background:var(--panel);border-radius:18px;padding:16px;box-shadow:0 4px 14px rgb(0 0 0/.08);display:grid;gap:14px}
+.panel h2{margin:0;font-size:20px;font-weight:900}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;font-weight:700;color:var(--mut)}
+select,input{min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+.swap{min-height:46px;width:46px;border-radius:50%;border:2px solid var(--line);background:transparent;color:inherit;cursor:pointer;font-weight:900}
+.amt{display:flex;gap:8px;flex-wrap:wrap}
+.amt input{flex:1 1 140px;font-size:24px;font-weight:900;min-height:56px}
+.seg{display:flex;border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-width:56px;border:0;background:transparent;color:inherit;font-weight:900;font-size:20px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.quick{display:flex;flex-wrap:wrap;gap:8px}
+.quick button{min-height:40px;padding:0 12px;border-radius:99px;border:2px solid var(--line);background:transparent;color:inherit;font-weight:700;cursor:pointer}
+.preview{font-size:15px;color:var(--mut);min-height:22px}.preview b{color:var(--ink)}
+.big{min-height:54px;font-size:18px;flex:1 1 200px}
+ol.log{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
+ol.log li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+ol.log li span:last-child{font-weight:900;white-space:nowrap}
+.note{font-size:14px;color:var(--mut);margin:0}
+.narrow{max-width:760px;margin:0 auto}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.prow{display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px}
+.prow input[type=color]{padding:2px;height:46px;width:46px}
+.join{display:flex;gap:8px}.join input{text-transform:uppercase;font-weight:900;letter-spacing:.1em;font-size:22px}
+.banner{background:var(--yel);color:#121614;border-radius:12px;padding:10px 14px;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.banner select{max-width:220px;min-height:40px;background:#fff;color:#121614}
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}
+.modal>div{background:var(--panel);border-radius:16px;padding:20px;max-width:460px;width:100%;display:grid;gap:12px}
+.code{font-size:40px;font-weight:900;letter-spacing:.12em;text-align:center;background:var(--bg);border-radius:12px;padding:8px}
+.link{display:flex;gap:6px}.link input{font-size:13px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:10}
+.toast.on{opacity:1}
+@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}.swap{justify-self:center;transform:rotate(90deg)}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.card{aspect-ratio:auto;min-height:118px;padding:10px 12px}.card .chip{display:none}.card .bal{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Banca electrónica Monopoly</h1><small>Hasta 8 jugadores · en tiempo real</small></div>
+  <div class="acts" id="topActs"></div>
+</header>
+<main id="app"></main>
+<div class="modal" id="modal"><div id="mBody"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const COLORS=['#d0021b','#0057b8','#1b8a3a','#f08a00','#7b2cbf','#0a9396','#c2185b','#5d4037'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let keys=LS.get('bm-keys',{}); // code -> adminKey
+let G=null,admin=false,code=null,ws=null,connected=false,retry=0,from='bank',to=null,unit='M',step=0,me=null;
+let draft={n:6,start:15000,go:2000,banker:0,players:COLORS.map((c,i)=>({name:'Jugador '+(i+1),color:c}))};
+
+function fmt(k){const neg=k<0;k=Math.abs(k);let s;if(k>=1000){const m=k/1000;s=(Number.isInteger(m)?String(m):m.toFixed(3).replace(/0+$/,'').replace(/\.$/,''))+'M'}else s=k+'K';return (neg?'−':'')+s}
+const nameOf=id=>id==='bank'?'Banco':G.players[id].name;
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1900)}
+function modal(html){$('mBody').innerHTML=html;$('modal').classList.add('on')}
+function closeModal(){$('modal').classList.remove('on')}
+$('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
+function link(withKey){const u=new URL(location.origin+location.pathname);u.searchParams.set('g',code);if(withKey)u.searchParams.set('k',keys[code]);return u.toString()}
+
+// ---------- conexión ----------
+function connect(c){
+  code=c;me=LS.get('bm-me-'+c,null);
+  const k=keys[c]||'';
+  const u=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws?g='+encodeURIComponent(c)+(k?'&k='+encodeURIComponent(k):'');
+  try{ws&&ws.close()}catch(e){}
+  const s=new WebSocket(u);ws=s;
+  s.onopen=()=>{if(ws!==s)return;connected=true;retry=0;renderTop()};
+  s.onmessage=e=>{if(ws!==s)return;let m;try{m=JSON.parse(e.data)}catch(x){return}
+    if(m.type==='hello'){admin=m.admin;G=m.game;LS.set('bm-last',code);history.replaceState(null,'','?g='+code);render()}
+    else if(m.type==='state'){const old=G;G=m.game;render();bumpLast(old)}
+    else if(m.type==='error'){if(m.error==='notfound'){toast('No existe esa partida');leave();}else toast(m.error)}};
+  s.onclose=()=>{if(ws!==s)return;connected=false;renderTop();setTimeout(()=>{if(ws===s&&code===c)connect(c)},Math.min(8000,800*2**retry++))};
+}
+function send(m){if(!connected){toast('Sin conexión, reintentando…');return}ws.send(JSON.stringify(m))}
+function leave(){const w=ws;code=null;G=null;ws=null;try{w&&w.close()}catch(e){};LS.set('bm-last',null);history.replaceState(null,'',location.pathname);render()}
+function bumpLast(old){if(!old||!G.log.length||old.log.length>=G.log.length)return;const l=G.log[G.log.length-1];const c=document.querySelector(`.card[data-i="${l.t}"]`);if(c){c.classList.add('bump');setTimeout(()=>c.classList.remove('bump'),180)}toast(l.d+' · '+fmt(l.a))}
+
+// ---------- cabecera ----------
+function renderTop(){
+  const t=$('topActs');
+  if(!code){t.innerHTML='';return}
+  t.innerHTML=`<span class="room" title="${connected?'Conectado':'Reconectando'}"><span class="dot ${connected?'on':'off'}"></span>${esc(code)}</span>
+   <button class="btn yel" id="share">Compartir</button>${admin?'<button class="btn ghost" id="undo">Deshacer</button>':''}<button class="btn ghost" id="exit">Salir</button>`;
+  $('share').onclick=shareModal;$('exit').onclick=()=>modal(`<h2 style="margin:0">¿Salir de la partida?</h2><p class="note">La partida sigue guardada. Puedes volver con el código ${esc(code)}.</p><div class="acts"><button class="btn ghost" id="mNo">Cancelar</button><button class="btn red" id="mYes">Salir</button></div>`)||bindYesNo(leave);
+  if(admin)$('undo').onclick=()=>{if(!G.log.length)return toast('Nada que deshacer');const l=G.log[G.log.length-1];modal(`<h2 style="margin:0">¿Deshacer?</h2><p class="note">${esc(l.d)} · ${fmt(l.a)}</p><div class="acts"><button class="btn ghost" id="mNo">Cancelar</button><button class="btn red" id="mYes">Deshacer</button></div>`);bindYesNo(()=>send({type:'undo'}))};
+}
+function bindYesNo(yes){$('mNo').onclick=closeModal;$('mYes').onclick=()=>{closeModal();yes()}}
+function shareModal(){
+  modal(`<h2 style="margin:0">Compartir partida</h2>
+   <p class="note">Los demás abren la web y escriben este código, o usan el enlace. Ven los saldos en tiempo real, pero no pueden hacer pagos.</p>
+   <div class="code">${esc(code)}</div>
+   <div class="link"><input readonly value="${esc(link(false))}" aria-label="Enlace para jugadores"><button class="btn" data-copy="${esc(link(false))}">Copiar</button></div>
+   ${admin?`<p class="note"><b>Banquero en otro dispositivo</b> (PC o tablet). Este enlace da control total: no lo compartas con los jugadores.</p>
+   <div class="link"><input readonly value="${esc(link(true))}" aria-label="Enlace de banquero"><button class="btn red" data-copy="${esc(link(true))}">Copiar</button></div>`:''}
+   <button class="btn ghost" id="mClose">Cerrar</button>`);
+  $('mClose').onclick=closeModal;
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast('Copiado')}catch(e){b.previousElementSibling.select();toast('Selecciona y copia')}});
+}
+
+// ---------- inicio ----------
+function renderHome(){
+  const last=LS.get('bm-last',null);
+  $('app').innerHTML=`<div class="narrow" style="display:grid;gap:16px">
+   <section class="panel"><h2>Nueva partida</h2><p class="note">Tú haces de banquero desde este dispositivo y también puedes jugar con tu propia tarjeta.</p><button class="btn red big" id="new">Crear partida</button></section>
+   <section class="panel"><h2>Unirme a una partida</h2><p class="note">Escribe el código que te pase el banquero para ver los saldos en directo.</p>
+    <form class="join" id="joinF"><input id="jc" maxlength="8" placeholder="CÓDIGO" autocomplete="off" aria-label="Código de partida"><button class="btn">Entrar</button></form></section>
+   ${last?`<button class="btn ghost" id="back">Volver a la partida ${esc(last)}</button>`:''}</div>`;
+  $('new').onclick=()=>{renderSetup()};
+  $('joinF').onsubmit=e=>{e.preventDefault();const c=$('jc').value.trim().toUpperCase();if(c.length<4)return toast('Código no válido');connect(c)};
+  if(last)$('back').onclick=()=>connect(last);
+}
+function renderSetup(){
+  const d=draft;
+  $('app').innerHTML=`<section class="panel narrow"><h2>Preparar la partida</h2>
+   <div class="grid3">
+    <label>Jugadores<select id="n">${[2,3,4,5,6,7,8].map(x=>`<option ${x==d.n?'selected':''}>${x}</option>`).join('')}</select></label>
+    <label>Saldo inicial (M)<input id="st" type="number" inputmode="decimal" step="0.5" min="0" value="${d.start/1000}"></label>
+    <label>Cobro en Salida (M)<input id="go" type="number" inputmode="decimal" step="0.5" min="0" value="${d.go/1000}"></label>
+   </div>
+   <div style="display:grid;gap:8px">${d.players.slice(0,d.n).map((p,i)=>`<div class="prow"><input type="color" data-c="${i}" value="${p.color}" aria-label="Color jugador ${i+1}"><input data-p="${i}" value="${esc(p.name)}" maxlength="18" aria-label="Nombre jugador ${i+1}"></div>`).join('')}</div>
+   <label>¿Quién es el banquero?<select id="bk">${d.players.slice(0,d.n).map((p,i)=>`<option value="${i}" ${d.banker==i?'selected':''}>${esc(p.name)} (juega y lleva la banca)</option>`).join('')}<option value="-1" ${d.banker==-1?'selected':''}>Nadie: el banquero no juega</option></select></label>
+   <p class="note">El banquero es un jugador más con su tarjeta; además maneja la banca desde su móvil. Para que nadie dude, todos pueden ver los movimientos en su propio móvil.</p>
+   <div class="acts"><button class="btn ghost" id="cancel">Volver</button><button class="btn red big" id="startBtn">Repartir dinero y empezar</button></div></section>`;
+  $('n').onchange=e=>{d.n=+e.target.value;if(d.banker>=d.n)d.banker=0;renderSetup()};
+  $('st').oninput=e=>d.start=Math.round((+e.target.value||0)*1000);
+  $('go').oninput=e=>d.go=Math.round((+e.target.value||0)*1000);
+  $('bk').onchange=e=>d.banker=+e.target.value;
+  document.querySelectorAll('[data-p]').forEach(el=>el.oninput=()=>{d.players[el.dataset.p].name=el.value});
+  document.querySelectorAll('[data-c]').forEach(el=>el.oninput=()=>d.players[el.dataset.c].color=el.value);
+  $('cancel').onclick=renderHome;
+  $('startBtn').onclick=async()=>{
+    $('startBtn').disabled=true;
+    try{const r=await fetch('/api/games',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({start:d.start,go:d.go,banker:d.banker,players:d.players.slice(0,d.n)})});
+      const j=await r.json();if(!r.ok)throw new Error(j.error);
+      keys[j.code]=j.key;LS.set('bm-keys',keys);if(d.banker>=0)LS.set('bm-me-'+j.code,d.banker);
+      from='bank';to=null;step=0;connect(j.code);setTimeout(()=>{if(code===j.code&&G)shareModal()},700);
+    }catch(e){toast('No se pudo crear la partida');$('startBtn').disabled=false}
+  };
+}
+
+// ---------- partida ----------
+function cardsHTML(){return G.players.map((p,i)=>`<div class="card ${p.bal<0?'neg':''} ${admin&&from===i?'sel-from':''} ${admin&&to===i?'sel-to':''} ${me===i?'me':''}" style="--c:${esc(p.color)}" data-i="${i}" ${admin?'tabindex="0" role="button"':''} aria-label="${esc(p.name)}, saldo ${fmt(p.bal)}">
+  <div class="row"><span class="chip"></span><span>${G.banker===i?'<span class="tag bk">Banquero</span> ':''}${admin&&from===i?'<span class="tag">Paga</span>':admin&&to===i?'<span class="tag">Cobra</span>':me===i?'<span class="tag">Tú</span>':''}</span></div>
+  <div><div class="nm">${esc(p.name)}</div><div class="bal">${fmt(p.bal)}</div></div>
+  ${admin?`<div class="row"><button class="go" data-go="${i}">Salida +${fmt(G.go)}</button></div>`:'<div></div>'}</div>`).join('')}
+const opts=sel=>`<option value="bank" ${sel==='bank'?'selected':''}>Banco</option>`+G.players.map((p,i)=>`<option value="${i}" ${sel===i?'selected':''}>${esc(p.name)}</option>`).join('');
+function logHTML(){return `<section class="panel"><div class="head"><h2>Movimientos</h2><span class="note">${G.log.length} operaciones</span></div><ol class="log">${G.log.length?G.log.slice().reverse().map(l=>`<li><span>${esc(l.d)}</span><span>${fmt(l.a)}</span></li>`).join(''):'<li><span class="note">Todavía no hay movimientos.</span></li>'}</ol></section>`}
+
+function renderGame(){
+  const keep=$('amt')?$('amt').value:'';
+  document.body.classList.toggle('admin',admin);
+  $('app').innerHTML=(admin?'':`<div class="banner"><span>Modo espectador: los pagos los hace el banquero.</span><label style="color:#121614;display:flex;gap:6px;align-items:center">Soy<select id="meSel"><option value="">—</option>${G.players.map((p,i)=>`<option value="${i}" ${me===i?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label></div>`)+
+  `<div class="cards">${cardsHTML()}</div>`+
+  (admin?`<section class="panel">
+    <div class="head"><h2>Terminal del banquero</h2><span class="note">Toca una tarjeta: primero quién paga, luego quién cobra</span></div>
+    <div class="pair"><label>Paga<select id="from">${opts(from)}</select></label><button class="swap" id="swap" aria-label="Intercambiar">⇄</button><label>Cobra<select id="to"><option value="" ${to===null?'selected':''}>Elegir…</option>${opts(to)}</select></label></div>
+    <div class="amt"><input id="amt" type="number" inputmode="decimal" min="0" step="any" placeholder="0" aria-label="Importe" value="${esc(keep)}"><div class="seg" role="group" aria-label="Unidad"><button data-u="M" aria-pressed="${unit==='M'}">M</button><button data-u="K" aria-pressed="${unit==='K'}">K</button></div></div>
+    <div class="quick">${[[50,'50K'],[100,'100K'],[200,'200K'],[500,'500K'],[1000,'1M'],[1500,'1,5M'],[2000,'2M'],[5000,'5M']].map(([k,l])=>`<button data-q="${k}">+${l}</button>`).join('')}<button data-q="0">Borrar</button></div>
+    <div class="preview" id="prev"></div>
+    <div class="acts"><button class="btn red big" id="ok">Confirmar operación</button></div></section>`:'')+logHTML();
+  bindGame();
+}
+function amountK(){const v=parseFloat(String($('amt').value).replace(',','.'));return v>0?Math.round(unit==='M'?v*1000:v):0}
+function updPrev(){const p=$('prev');if(!p)return;const a=amountK();
+  if(to===null){p.textContent='Elige quién cobra.';return}
+  if(from===to){p.textContent='Elige dos cuentas distintas.';return}
+  p.innerHTML=a?`<b>${esc(nameOf(from))}</b> paga <b>${fmt(a)}</b> a <b>${esc(nameOf(to))}</b>`+(from!=='bank'&&G.players[from].bal-a<0?' · <b style="color:var(--red)">quedaría en negativo</b>':''):'Escribe un importe.'}
+function bindGame(){
+  if(!admin){$('meSel').onchange=e=>{me=e.target.value===''?null:+e.target.value;LS.set('bm-me-'+code,me);renderGame()};return}
+  document.querySelectorAll('.card').forEach(c=>{const pick=()=>{const i=+c.dataset.i;if(step===0){from=i;to=null;step=1}else{if(i===from){from='bank';to=i}else to=i;step=0}renderGame()};
+    c.onclick=e=>{if(!e.target.closest('.go'))pick()};c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}}});
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();send({type:'go',t:+b.dataset.go})});
+  const val=v=>v==='bank'?'bank':v===''?null:+v;
+  $('from').onchange=e=>{from=val(e.target.value);step=0;renderGame()};
+  $('to').onchange=e=>{to=val(e.target.value);step=0;renderGame()};
+  $('swap').onclick=()=>{[from,to]=[to===null?'bank':to,from];renderGame()};
+  $('amt').oninput=updPrev;$('amt').onkeydown=e=>{if(e.key==='Enter')confirmTx()};
+  document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{unit=b.dataset.u;document.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.u===unit));updPrev()});
+  document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=+b.dataset.q,tot=q?amountK()+q:0;
+    if(!tot)$('amt').value='';else if(tot>=1000){unit='M';$('amt').value=tot/1000}else{unit='K';$('amt').value=tot}
+    document.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.u===unit));updPrev()});
+  $('ok').onclick=confirmTx;updPrev();
+}
+function confirmTx(){const a=amountK();
+  if(to===null||from===to)return toast('Elige quién paga y quién cobra');
+  if(!a)return toast('Escribe un importe');
+  send({type:'tx',f:from,t:to,a,d:nameOf(from)+' → '+nameOf(to)});$('amt').value='';
+}
+
+function render(){renderTop();if(!code)renderHome();else if(G)renderGame();else $('app').innerHTML='<p class="note">Conectando…</p>'}
+// arranque: ?g=CODIGO&k=CLAVE
+const qs=new URLSearchParams(location.search),qg=(qs.get('g')||'').toUpperCase(),qk=qs.get('k');
+if(qg&&qk){keys[qg]=qk;LS.set('bm-keys',keys)}
+if(qg)connect(qg);else render();
+}
+</script>
+</body>
+</html>
