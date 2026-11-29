@@ -33,7 +33,8 @@ function newCode() {
   do { c = Array.from(crypto.randomBytes(5), b => A[b % A.length]).join(''); } while (games[c]);
   return c;
 }
-const pub = g => ({ code: g.code, players: g.players, start: g.start, go: g.go, banker: g.banker, log: g.log.slice(-300), updated: g.updated });
+const hashPin = (code, pin) => crypto.createHash('sha256').update(code + ':' + pin).digest('hex');
+const pub = g => ({ hasPin: !!g.pin, code: g.code, players: g.players, start: g.start, go: g.go, banker: g.banker, log: g.log.slice(-300), updated: g.updated });
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n);
 const isAcc = (g, x) => x === 'bank' || (Number.isInteger(x) && x >= 0 && x < g.players.length);
 const nameOf = (g, x) => x === 'bank' ? 'Banco' : g.players[x].name;
@@ -49,7 +50,9 @@ function createGame(body) {
   }));
   if (players.length < 2) return null;
   const banker = Number.isInteger(body.banker) && body.banker >= -1 && body.banker < players.length ? body.banker : -1;
-  const g = { code: newCode(), key: crypto.randomBytes(12).toString('hex'), players, start, go, banker, log: [], created: Date.now(), updated: Date.now() };
+  const code = newCode();
+  const pin = /^\d{4,6}$/.test(String(body.pin || '')) ? hashPin(code, String(body.pin)) : null;
+  const g = { code, pin, key: crypto.randomBytes(12).toString('hex'), players, start, go, banker, log: [], created: Date.now(), updated: Date.now() };
   games[g.code] = g; save();
   return g;
 }
@@ -109,6 +112,7 @@ const server = http.createServer((req, res) => {
 // ---- WebSocket: salas ----
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
 const rooms = new Map(); // code -> Set(ws)
+const fails = new Map(); // code -> intentos de PIN fallidos
 function broadcast(code) {
   const g = games[code], set = rooms.get(code);
   if (!g || !set) return;
@@ -128,6 +132,14 @@ wss.on('connection', (ws, req) => {
   ws.send(JSON.stringify({ type: 'hello', admin: ws.admin, game: pub(g), viewers: rooms.get(code).size }));
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    if (m.type === 'auth') {
+      const f = fails.get(code) || { n: 0, t: Date.now() };
+      if (Date.now() - f.t > 10 * 60 * 1000) { f.n = 0; f.t = Date.now(); }
+      if (f.n >= 8) return ws.send(JSON.stringify({ type: 'auth', ok: false, error: 'Demasiados intentos. Espera 10 minutos.' }));
+      if (g.pin && hashPin(code, String(m.pin || '')) === g.pin) { ws.admin = true; fails.delete(code); return ws.send(JSON.stringify({ type: 'auth', ok: true, key: g.key })); }
+      f.n++; fails.set(code, f);
+      return setTimeout(() => ws.send(JSON.stringify({ type: 'auth', ok: false, error: g.pin ? 'PIN incorrecto' : 'Esta partida no tiene PIN' })), 600);
+    }
     if (!ws.admin) return ws.send(JSON.stringify({ type: 'error', error: 'Solo el banquero puede hacer operaciones' }));
     const err = apply(g, m);
     if (err) return ws.send(JSON.stringify({ type: 'error', error: err, id: m.id }));
