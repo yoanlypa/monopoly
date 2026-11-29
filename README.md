@@ -9,7 +9,7 @@ Banca electrónica para jugar al Monopoly con 2 a 8 jugadores, sincronizada en t
 ## Técnica
 - `server.js`: Node + WebSocket (`ws`). Guarda las partidas en `data/games.json` (`DATA_DIR`).
 - `public/index.html`: la app.
-- Despliegue: Dockerfile, puerto 3000. En Coolify, montar un volumen persistente en `/app/data`.
+- Despliegue: Dockerfile, puerto 80. En Coolify, montar un volumen persistente en `/app/data`.
 
 ```
 npm install && npm start   # http://localhost:3000
