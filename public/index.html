@@ -74,6 +74,20 @@ ol.log li span:last-child{font-weight:900;white-space:nowrap}
 .modal>div{background:var(--panel);border-radius:16px;padding:20px;max-width:460px;width:100%;display:grid;gap:12px}
 .code{font-size:40px;font-weight:900;letter-spacing:.12em;text-align:center;background:var(--bg);border-radius:12px;padding:8px}
 .link{display:flex;gap:6px}.link input{font-size:13px}
+.mine{border-radius:22px;padding:22px;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 55%,#000));box-shadow:0 10px 26px rgb(0 0 0/.22);display:grid;gap:6px;margin-bottom:14px}
+.mine .who{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:18px}
+.mine .who button{min-height:36px;border-radius:8px;border:0;background:rgb(255 255 255/.9);color:#121614;font-weight:700;padding:0 10px;cursor:pointer}
+.mine .bal{font-weight:900;font-size:clamp(48px,14vw,88px);line-height:1;white-space:nowrap}
+.mine.neg .bal{color:var(--yel)}
+.mine ol{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px}
+.mine li{display:flex;justify-content:space-between;gap:10px;font-size:15px;border-top:1px solid rgb(255 255 255/.25);padding-top:6px}
+.mine li b{white-space:nowrap}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px}
+.pick button{min-height:72px;border-radius:14px;border:0;color:#fff;font-weight:900;font-size:20px;cursor:pointer;background:var(--c)}
+h3.sub{margin:6px 0 10px;font-size:16px;color:var(--mut)}
+.plinks{display:grid;gap:6px;max-height:40vh;overflow:auto}
+.plinks div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.plinks span{font-weight:700;border-left:6px solid var(--c);padding-left:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:10}
 .toast.on{opacity:1}
 @media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}.swap{justify-self:center;transform:rotate(90deg)}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.card{aspect-ratio:auto;min-height:118px;padding:10px 12px}.card .chip{display:none}.card .bal{font-size:24px}}
@@ -104,7 +118,7 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clear
 function modal(html){$('mBody').innerHTML=html;$('modal').classList.add('on')}
 function closeModal(){$('modal').classList.remove('on')}
 $('modal').onclick=e=>{if(e.target.id==='modal')closeModal()};
-function link(withKey){const u=new URL(location.origin+location.pathname);u.searchParams.set('g',code);if(withKey)u.searchParams.set('k',keys[code]);return u.toString()}
+function link(withKey,pl){const u=new URL(location.origin+location.pathname);u.searchParams.set('g',code);if(withKey)u.searchParams.set('k',keys[code]);if(pl!=null)u.searchParams.set('p',pl);return u.toString()}
 
 // ---------- conexión ----------
 function connect(c){
@@ -139,11 +153,13 @@ function shareModal(){
    <p class="note">Los demás abren la web y escriben este código, o usan el enlace. Ven los saldos en tiempo real, pero no pueden hacer pagos.</p>
    <div class="code">${esc(code)}</div>
    <div class="link"><input readonly value="${esc(link(false))}" aria-label="Enlace para jugadores"><button class="btn" data-copy="${esc(link(false))}">Copiar</button></div>
+   <p class="note"><b>Enlace personal de cada jugador</b>: abre directamente su tarjeta con su saldo.</p>
+   <div class="plinks">${G.players.map((p,i)=>`<div><span style="--c:${esc(p.color)}">${esc(p.name)}</span><button class="btn ghost" data-copy="${esc(link(false,i))}">Copiar enlace</button></div>`).join('')}</div>
    ${admin?`<p class="note"><b>Banquero en otro dispositivo</b> (PC o tablet). Este enlace da control total: no lo compartas con los jugadores.</p>
    <div class="link"><input readonly value="${esc(link(true))}" aria-label="Enlace de banquero"><button class="btn red" data-copy="${esc(link(true))}">Copiar</button></div>`:''}
    <button class="btn ghost" id="mClose">Cerrar</button>`);
   $('mClose').onclick=closeModal;
-  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast('Copiado')}catch(e){b.previousElementSibling.select();toast('Selecciona y copia')}});
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);toast('Copiado')}catch(e){const i=b.previousElementSibling;if(i&&i.select){i.select()}toast('No se pudo copiar: mantén pulsado el enlace')}});
 }
 
 // ---------- inicio ----------
@@ -195,11 +211,23 @@ function cardsHTML(){return G.players.map((p,i)=>`<div class="card ${p.bal<0?'ne
 const opts=sel=>`<option value="bank" ${sel==='bank'?'selected':''}>Banco</option>`+G.players.map((p,i)=>`<option value="${i}" ${sel===i?'selected':''}>${esc(p.name)}</option>`).join('');
 function logHTML(){return `<section class="panel"><div class="head"><h2>Movimientos</h2><span class="note">${G.log.length} operaciones</span></div><ol class="log">${G.log.length?G.log.slice().reverse().map(l=>`<li><span>${esc(l.d)}</span><span>${fmt(l.a)}</span></li>`).join(''):'<li><span class="note">Todavía no hay movimientos.</span></li>'}</ol></section>`}
 
+function setMe(v){me=v;LS.set('bm-me-'+code,me);renderGame()}
+function mineHTML(){const p=G.players[me];const mv=G.log.filter(l=>l.f===me||l.t===me).slice(-6).reverse();
+  return `<section class="mine ${p.bal<0?'neg':''}" style="--c:${esc(p.color)}"><div class="who"><span>${esc(p.name)}${G.banker===me?' · Banquero':''}</span><button id="chg">Cambiar</button></div>
+   <div class="bal" aria-live="polite">${fmt(p.bal)}</div>
+   <ol>${mv.length?mv.map(l=>`<li><span>${esc(l.d)}</span><b>${l.t===me?'+':'−'}${fmt(l.a)}</b></li>`).join(''):'<li><span>Sin movimientos todavía</span></li>'}</ol></section>`}
+function renderPicker(){$('app').innerHTML=`<section class="panel narrow"><h2>¿Quién eres?</h2><p class="note">Elige tu jugador para ver tu saldo en grande en este móvil.</p>
+  <div class="pick">${G.players.map((p,i)=>`<button style="--c:${esc(p.color)}" data-me="${i}">${esc(p.name)}</button>`).join('')}</div>
+  <button class="btn ghost" id="justWatch">Solo mirar la partida</button></section>`;
+  document.querySelectorAll('[data-me]').forEach(b=>b.onclick=()=>setMe(+b.dataset.me));$('justWatch').onclick=()=>setMe(-1)}
 function renderGame(){
+  if(!admin&&me==null)return renderPicker();
+  if(me!=null&&me>=G.players.length)me=null;
   const keep=$('amt')?$('amt').value:'';
   document.body.classList.toggle('admin',admin);
-  $('app').innerHTML=(admin?'':`<div class="banner"><span>Modo espectador: los pagos los hace el banquero.</span><label style="color:#121614;display:flex;gap:6px;align-items:center">Soy<select id="meSel"><option value="">—</option>${G.players.map((p,i)=>`<option value="${i}" ${me===i?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label></div>`)+
-  `<div class="cards">${cardsHTML()}</div>`+
+  const mine=me!=null&&me>=0;
+  $('app').innerHTML=(mine?mineHTML():'')+(admin?'':(mine?'':`<div class="banner"><span>Modo espectador: los pagos los hace el banquero.</span><button class="btn" id="chg">Elegir mi jugador</button></div>`))+
+  (mine?'<h3 class="sub">Todos los jugadores</h3>':'')+`<div class="cards">${cardsHTML()}</div>`+
   (admin?`<section class="panel">
     <div class="head"><h2>Terminal del banquero</h2><span class="note">Toca una tarjeta: primero quién paga, luego quién cobra</span></div>
     <div class="pair"><label>Paga<select id="from">${opts(from)}</select></label><button class="swap" id="swap" aria-label="Intercambiar">⇄</button><label>Cobra<select id="to"><option value="" ${to===null?'selected':''}>Elegir…</option>${opts(to)}</select></label></div>
@@ -215,7 +243,8 @@ function updPrev(){const p=$('prev');if(!p)return;const a=amountK();
   if(from===to){p.textContent='Elige dos cuentas distintas.';return}
   p.innerHTML=a?`<b>${esc(nameOf(from))}</b> paga <b>${fmt(a)}</b> a <b>${esc(nameOf(to))}</b>`+(from!=='bank'&&G.players[from].bal-a<0?' · <b style="color:var(--red)">quedaría en negativo</b>':''):'Escribe un importe.'}
 function bindGame(){
-  if(!admin){$('meSel').onchange=e=>{me=e.target.value===''?null:+e.target.value;LS.set('bm-me-'+code,me);renderGame()};return}
+  if($('chg'))$('chg').onclick=()=>{me=null;LS.set('bm-me-'+code,null);admin?renderGame():renderPicker()};
+  if(!admin)return;
   document.querySelectorAll('.card').forEach(c=>{const pick=()=>{const i=+c.dataset.i;if(step===0){from=i;to=null;step=1}else{if(i===from){from='bank';to=i}else to=i;step=0}renderGame()};
     c.onclick=e=>{if(!e.target.closest('.go'))pick()};c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}}});
   document.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();send({type:'go',t:+b.dataset.go})});
@@ -240,6 +269,7 @@ function render(){renderTop();if(!code)renderHome();else if(G)renderGame();else 
 // arranque: ?g=CODIGO&k=CLAVE
 const qs=new URLSearchParams(location.search),qg=(qs.get('g')||'').toUpperCase(),qk=qs.get('k');
 if(qg&&qk){keys[qg]=qk;LS.set('bm-keys',keys)}
+const qp=qs.get('p');if(qg&&qp!==null&&/^\d$/.test(qp))LS.set('bm-me-'+qg,+qp);
 if(qg)connect(qg);else render();
 }
 </script>
