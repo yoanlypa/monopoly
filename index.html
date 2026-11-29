@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banca Monopoly 8</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: mesa de juego, rápida y clara, para el banquero con el móvil en la mano
+   IDEA: la unidad de banca electrónica del Monopoly + las tarjetas bancarias de cada jugador
+   PICTURE: la cuadrícula de tarjetas con saldos grandes es la imagen; debajo el "terminal"
+   COLOUR and TYPE: rojo Monopoly dominante, verde tablero de apoyo, amarillo acento; Archivo 900/500
+   LAYOUT: barra roja, tarjetas arriba, terminal de operación, historial al final */
+:root{color-scheme:light dark;--bg:light-dark(#d9ecd9,#0f1f14);--panel:light-dark(#fff,#18291d);--ink:light-dark(#121614,#eef3ef);--mut:light-dark(#4b5a4f,#a9b8ad);--red:#d0021b;--yel:#ffd400;--line:light-dark(#b9d3bb,#2c4434)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--red);color:#fff;padding:14px max(4vw,16px);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-weight:900;font-size:clamp(22px,4vw,32px);line-height:1.05;letter-spacing:-.01em}
+header small{display:block;font-weight:500;font-size:13px;opacity:.9}
+main{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px) 40px}
+button,select,input{font:inherit;font-size:16px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid transparent;background:var(--ink);color:var(--bg);font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:inherit;border-color:currentColor}
+.btn.red{background:var(--red);color:#fff}
+.btn.yel{background:var(--yel);color:#121614}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px}
+.card{position:relative;border-radius:16px;padding:14px 16px 12px;color:#fff;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 60%,#000));box-shadow:0 6px 16px rgb(0 0 0/.18);aspect-ratio:1.586;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;border:3px solid transparent;transition:transform .15s}
+.card.sel-from{border-color:var(--yel)}.card.sel-to{border-color:#fff}
+.card .chip{width:34px;height:26px;border-radius:5px;background:linear-gradient(135deg,#f6e27a,#b8962e)}
+.card .nm{font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .bal{font-weight:900;font-size:clamp(26px,3.4vw,34px);line-height:1;white-space:nowrap}
+.card.neg .bal{color:var(--yel)}
+.card .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card .go{min-height:36px;padding:0 10px;border-radius:8px;border:0;background:rgb(255 255 255/.92);color:#121614;font-weight:700;font-size:14px;cursor:pointer}
+.card .tag{font-size:12px;font-weight:700;background:rgb(0 0 0/.3);padding:2px 8px;border-radius:99px}
+.card.bump{transform:scale(1.03)}
+.term{margin-top:18px;background:var(--panel);border-radius:18px;padding:16px;box-shadow:0 4px 14px rgb(0 0 0/.08);display:grid;gap:14px}
+.term h2,.log h2,.setup h2{margin:0;font-size:20px;font-weight:900}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;font-weight:700;color:var(--mut)}
+select,input{min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;width:100%}
+.swap{min-height:46px;width:46px;border-radius:50%;border:2px solid var(--line);background:transparent;color:inherit;cursor:pointer;font-weight:900}
+.amt{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.amt input{flex:1 1 140px;font-size:24px;font-weight:900;min-height:56px}
+.seg{display:flex;border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{min-width:56px;border:0;background:transparent;color:inherit;font-weight:900;font-size:20px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.quick{display:flex;flex-wrap:wrap;gap:8px}
+.quick button{min-height:40px;padding:0 12px;border-radius:99px;border:2px solid var(--line);background:transparent;color:inherit;font-weight:700;cursor:pointer}
+.preview{font-size:15px;color:var(--mut);min-height:22px}
+.preview b{color:var(--ink)}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+.acts .btn.red{flex:1 1 200px;min-height:54px;font-size:18px}
+.log{margin-top:18px;background:var(--panel);border-radius:18px;padding:16px}
+.log ol{list-style:none;margin:10px 0 0;padding:0;max-height:340px;overflow:auto}
+.log li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.log li span:last-child{font-weight:900;white-space:nowrap}
+.log .empty{color:var(--mut);padding:8px 0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.setup{background:var(--panel);border-radius:18px;padding:18px;display:grid;gap:16px;max-width:760px;margin:0 auto}
+.setup .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.plist{display:grid;gap:8px}
+.prow{display:grid;grid-template-columns:46px minmax(0,1fr);gap:8px;align-items:center}
+.prow input[type=color]{padding:2px;height:46px;width:46px}
+.note{font-size:14px;color:var(--mut);margin:0}
+.modal{position:fixed;inset:0;background:rgb(0 0 0/.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}
+.modal>div{background:var(--panel);border-radius:16px;padding:20px;max-width:420px;width:100%;display:grid;gap:14px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+@media(max-width:600px){.pair{grid-template-columns:minmax(0,1fr)}.swap{justify-self:center;transform:rotate(90deg)}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.card{aspect-ratio:auto;min-height:118px;padding:10px 12px}.card .chip{display:none}.card .bal{font-size:24px}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Banca electrónica Monopoly</h1><small>Hasta 8 jugadores · el banquero lleva el móvil</small></div>
+  <div class="acts" id="topActs"></div>
+</header>
+<main id="app"></main>
+<div class="modal" id="modal"><div><h2 id="mTitle" style="margin:0"></h2><p id="mText" class="note"></p><div class="acts"><button class="btn ghost" id="mNo">Cancelar</button><button class="btn red" id="mYes">Sí</button></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const COLORS=['#d0021b','#0057b8','#1b8a3a','#f08a00','#7b2cbf','#0a9396','#c2185b','#5d4037'];
+const NAMES=['Jugador 1','Jugador 2','Jugador 3','Jugador 4','Jugador 5','Jugador 6','Jugador 7','Jugador 8'];
+const KEY='banca-monopoly-v1';
+let S=load()||null; // {players:[{name,color,bal}],start,go,log:[],}
+let draft={n:6,start:15000,go:2000,players:NAMES.map((n,i)=>({name:n,color:COLORS[i]}))};
+let from='bank',to=null,unit='M';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+// importes en K (miles). 1M = 1000K
+function fmt(k){const neg=k<0;k=Math.abs(k);let s;if(k>=1000){const m=k/1000;s=(Number.isInteger(m)?m:m.toFixed(m*100%1?3:2).replace(/0+$/,''))+'M'}else s=k+'K';return (neg?'−':'')+s}
+function nameOf(id){return id==='bank'?'Banco':S.players[id].name}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800)}
+function ask(title,text,yes){$('mTitle').textContent=title;$('mText').textContent=text;$('modal').classList.add('on');$('mYes').onclick=()=>{$('modal').classList.remove('on');yes()};$('mNo').onclick=()=>$('modal').classList.remove('on')}
+
+function renderTop(){
+  $('topActs').innerHTML=S?'<button class="btn yel" id="undo">Deshacer</button><button class="btn ghost" id="newg">Nueva partida</button>':'';
+  if(S){$('undo').onclick=undo;$('newg').onclick=()=>ask('¿Empezar otra partida?','Se borran saldos e historial de esta partida.',()=>{S=null;save();try{localStorage.removeItem(KEY)}catch(e){}render()})}
+}
+
+function renderSetup(){
+  const d=draft;
+  $('app').innerHTML=`<section class="setup">
+    <h2>Preparar la partida</h2>
+    <p class="note">Un móvil hace de unidad de banca: cada jugador tiene su "tarjeta" en pantalla y el banquero anota cada pago. Valores por defecto como la edición electrónica: 15M de inicio y 2M al pasar por la Salida.</p>
+    <div class="grid">
+      <label>Jugadores<select id="n">${[2,3,4,5,6,7,8].map(x=>`<option ${x==d.n?'selected':''}>${x}</option>`).join('')}</select></label>
+      <label>Saldo inicial (M)<input id="st" type="number" inputmode="decimal" step="0.5" min="0" value="${d.start/1000}"></label>
+      <label>Cobro en Salida (M)<input id="go" type="number" inputmode="decimal" step="0.5" min="0" value="${d.go/1000}"></label>
+    </div>
+    <div class="plist">${d.players.slice(0,d.n).map((p,i)=>`<div class="prow"><input type="color" data-c="${i}" value="${p.color}" aria-label="Color de ${esc(p.name)}"><input data-p="${i}" value="${esc(p.name)}" maxlength="18" aria-label="Nombre jugador ${i+1}"></div>`).join('')}</div>
+    <p class="note">Con 7 u 8 jugadores conviene que el banquero no juegue, o que su dinero lo apunte otro jugador para evitar dudas.</p>
+    <button class="btn red" id="startBtn" style="min-height:54px;font-size:18px">Repartir dinero y empezar</button>
+  </section>`;
+  $('n').onchange=e=>{d.n=+e.target.value;renderSetup()};
+  $('st').oninput=e=>d.start=Math.round((+e.target.value||0)*1000);
+  $('go').oninput=e=>d.go=Math.round((+e.target.value||0)*1000);
+  document.querySelectorAll('[data-p]').forEach(el=>el.oninput=()=>d.players[el.dataset.p].name=el.value);
+  document.querySelectorAll('[data-c]').forEach(el=>el.oninput=()=>d.players[el.dataset.c].color=el.value);
+  $('startBtn').onclick=()=>{
+    S={start:d.start,go:d.go,log:[],players:d.players.slice(0,d.n).map((p,i)=>({name:(p.name||'').trim()||NAMES[i],color:p.color,bal:d.start}))};
+    from='bank';to=0;save();render();toast('Cada jugador recibe '+fmt(d.start));
+  };
+}
+
+function cardsHTML(){return S.players.map((p,i)=>`<div class="card ${p.bal<0?'neg':''} ${from===i?'sel-from':''} ${to===i?'sel-to':''}" style="--c:${esc(p.color)}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(p.name)}, saldo ${fmt(p.bal)}">
+  <div class="row"><span class="chip"></span>${from===i?'<span class="tag">Paga</span>':to===i?'<span class="tag">Cobra</span>':''}</div>
+  <div><div class="nm">${esc(p.name)}</div><div class="bal">${fmt(p.bal)}</div></div>
+  <div class="row"><button class="go" data-go="${i}">Salida +${fmt(S.go)}</button></div></div>`).join('')}
+
+function opts(sel){return `<option value="bank" ${sel==='bank'?'selected':''}>Banco</option>`+S.players.map((p,i)=>`<option value="${i}" ${sel===i?'selected':''}>${esc(p.name)}</option>`).join('')}
+
+function renderGame(){
+  $('app').innerHTML=`<div class="cards" id="cards">${cardsHTML()}</div>
+  <section class="term">
+    <div class="head"><h2>Terminal del banquero</h2><span class="note">Toca una tarjeta: 1.º quién paga, 2.º quién cobra</span></div>
+    <div class="pair">
+      <label>Paga<select id="from">${opts(from)}</select></label>
+      <button class="swap" id="swap" aria-label="Intercambiar">⇄</button>
+      <label>Cobra<select id="to">${opts(to)}</select></label>
+    </div>
+    <div class="amt">
+      <input id="amt" type="number" inputmode="decimal" min="0" step="any" placeholder="0" aria-label="Importe">
+      <div class="seg" role="group" aria-label="Unidad"><button data-u="M" aria-pressed="${unit==='M'}">M</button><button data-u="K" aria-pressed="${unit==='K'}">K</button></div>
+    </div>
+    <div class="quick">${[[50,'50K'],[100,'100K'],[200,'200K'],[500,'500K'],[1000,'1M'],[1500,'1,5M'],[2000,'2M'],[5000,'5M']].map(([k,l])=>`<button data-q="${k}">+${l}</button>`).join('')}<button data-q="0">Borrar</button></div>
+    <div class="preview" id="prev"></div>
+    <div class="acts"><button class="btn red" id="ok">Confirmar operación</button></div>
+  </section>
+  <section class="log"><div class="head"><h2>Movimientos</h2><span class="note">${S.log.length} operaciones</span></div>
+    <ol>${S.log.length?S.log.slice().reverse().map(l=>`<li><span>${esc(l.d)}</span><span>${fmt(l.a)}</span></li>`).join(''):'<li class="empty">Todavía no hay movimientos.</li>'}</ol>
+  </section>`;
+  bindGame();updPrev();
+}
+
+function amountK(){const v=parseFloat(String($('amt').value).replace(',','.'));if(!(v>0))return 0;return Math.round(unit==='M'?v*1000:v)}
+function updPrev(){const a=amountK();const p=$('prev');if(!p)return;
+  if(from===to){p.innerHTML='Elige dos cuentas distintas.';return}
+  if(to===null){p.innerHTML='Elige quién cobra.';return}
+  p.innerHTML=a?`<b>${esc(nameOf(from))}</b> paga <b>${fmt(a)}</b> a <b>${esc(nameOf(to))}</b>`+(from!=='bank'&&S.players[from].bal-a<0?' · <b style="color:var(--red)">quedaría en negativo</b>':''):'Escribe un importe.';}
+
+function bindGame(){
+  document.querySelectorAll('.card').forEach(c=>{const pick=()=>{const i=+c.dataset.i;
+      if(sel.step===0){from=i;to=null;sel.step=1}else{if(i===from){from='bank';to=i}else to=i;sel.step=0}
+      renderGame();};
+    c.onclick=e=>{if(e.target.closest('.go'))return;pick()};
+    c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick()}}});
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=e=>{e.stopPropagation();const i=+b.dataset.go;tx('bank',i,S.go,S.players[i].name+' pasa por la Salida')});
+  $('from').onchange=e=>{from=e.target.value==='bank'?'bank':+e.target.value;sel.step=0;renderGame()};
+  $('to').onchange=e=>{to=e.target.value==='bank'?'bank':+e.target.value;sel.step=0;renderGame()};
+  $('swap').onclick=()=>{[from,to]=[to===null?'bank':to,from];renderGame()};
+  $('amt').oninput=updPrev;
+  $('amt').onkeydown=e=>{if(e.key==='Enter')confirmTx()};
+  document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{unit=b.dataset.u;document.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.u===unit));updPrev()});
+  document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=+b.dataset.q;const cur=amountK();const tot=q?cur+q:0;
+      if(!tot){$('amt').value=''}else if(tot%1000===0||tot>=1000){unit='M';$('amt').value=tot/1000}else{unit='K';$('amt').value=tot}
+      document.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.u===unit));updPrev()});
+  $('ok').onclick=confirmTx;
+}
+const sel={step:0};
+
+function confirmTx(){const a=amountK();
+  if(to===null||from===to){toast('Elige quién paga y quién cobra');return}
+  if(!a){toast('Escribe un importe');return}
+  tx(from,to,a,`${nameOf(from)} → ${nameOf(to)}`);
+}
+function tx(f,t,a,label){
+  if(f!=='bank')S.players[f].bal-=a;
+  if(t!=='bank')S.players[t].bal+=a;
+  S.log.push({f,t,a,d:label});save();
+  renderGame();toast(label+' · '+fmt(a));
+  const c=document.querySelector(`.card[data-i="${t}"]`);if(c){c.classList.add('bump');setTimeout(()=>c.classList.remove('bump'),180)}
+}
+function undo(){const l=S.log.pop();if(!l){toast('Nada que deshacer');return}
+  if(l.f!=='bank')S.players[l.f].bal+=l.a;if(l.t!=='bank')S.players[l.t].bal-=l.a;save();renderGame();toast('Deshecho: '+l.d)}
+
+function render(){renderTop();S?renderGame():renderSetup()}
+render();
+}
+</script>
+</body>
+</html>
